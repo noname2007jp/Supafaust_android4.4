@@ -1,0 +1,40 @@
+name: Build Supafaust (PS202 / Android 4.4)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: base
+            cflags: ""
+          - name: a7-o3
+            cflags: "-O3 -mcpu=cortex-a7 -mfpu=neon-vfpv4"
+    steps:
+      - name: Get NDK r25c (supports API 19)
+        run: |
+          curl -fsSLo ndk.zip https://dl.google.com/android/repository/android-ndk-r25c-linux.zip
+          unzip -q ndk.zip
+
+      - name: Get source
+        run: |
+          git clone https://github.com/libretro/supafaust
+          git -C supafaust checkout 642d1d1
+
+      - name: Build
+        run: |
+          ./android-ndk-r25c/ndk-build -C supafaust/jni -j4 \
+            APP_ABI=armeabi-v7a APP_PLATFORM=android-19 \
+            APP_CFLAGS="${{ matrix.cflags }}"
+          mkdir out
+          cp supafaust/libs/armeabi-v7a/libretro.so \
+            out/mednafen_supafaust_libretro_android.so
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: supafaust-${{ matrix.name }}
+          path: out/
